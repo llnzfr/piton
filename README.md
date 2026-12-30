@@ -8,12 +8,13 @@ Curso interactivo tipo juego para aprender **Python desde cero** y **ciberseguri
 
 🌐 **Pruébalo ahora:** https://llnzfr.github.io/piton/
 
-## Contenido (v2.0.0)
+## Contenido (v3.0.0)
 
-- **Python: 22 unidades · 88 lecciones · 528 ejercicios.** Desde `print()` hasta funciones avanzadas, comprensiones, archivos, POO, módulos, APIs, SQLite, testing y un proyecto final de gestor de gastos.
-- **Ciberseguridad con Kali Linux: 8 unidades · 32 lecciones · 192 ejercicios.** Ética y laboratorio seguro, Linux, redes y nmap, seguridad web, criptografía y contraseñas, Wireshark y forense, Metasploit y Python para seguridad.
-- **120 tarjetas de teoría** (una por lección) que explican cada concepto con ejemplos, consejos y avisos.
-- **720 ejercicios** de opción múltiple, completar código, ordenar líneas y escribir Python real que se ejecuta en tu navegador (Pyodide / WebAssembly).
+- **Python: 32 unidades · 128 lecciones · 768 ejercicios.** Desde `print()` hasta algoritmos, estructuras de datos, matemáticas y estadística, automatización, archivos avanzados, SQL con SQLite, Python avanzado (generadores, decoradores, context managers, tipos), desarrollo web y APIs, Git, testing, calidad, proyecto final y entrevistas.
+- **Ciberseguridad con Kali Linux: 12 unidades · 48 lecciones · 288 ejercicios.** Ética y laboratorio seguro, Linux, redes y nmap, seguridad web, criptografía y contraseñas, Wireshark y forense, Metasploit, Python para seguridad, redes avanzadas y Wi-Fi ético, Blue Team y respuesta a incidentes, OSINT legal y carrera/CTFs.
+- **176 tarjetas de teoría** (una por lección) que explican cada concepto con ejemplos, consejos y avisos.
+- **1056 ejercicios** de opción múltiple, completar código, ordenar líneas y escribir Python real que se ejecuta en tu navegador (Pyodide / WebAssembly).
+- **Diseño renovado** con barra superior fija, tarjetas de progreso por ruta, camino de lecciones mejorado y enlace a **Mi website (https://7owy.fun)** al pie de todas las páginas.
 - **Repaso inteligente** que prioriza los ejercicios que más te cuestan.
 - **Instalable en iPhone** (Safari → Compartir → Añadir a pantalla de inicio).
 - Progreso guardado en tu dispositivo; exporta e importa tu copia de seguridad.
@@ -46,8 +47,8 @@ Las pruebas validan la estructura de los dos cursos (teoría, ejercicios y track
 
 ## Estructura
 
-- `js/course/part1.js` … `part6.js` — curso de Python (22 unidades).
-- `js/course/security.js` — curso Ciberseguridad con Kali Linux (8 unidades).
+- `js/course/part1.js` … `part9.js` — curso de Python (32 unidades).
+- `js/course/security.js`, `security2.js` — curso Ciberseguridad con Kali Linux (12 unidades).
 - `js/course/theory.js` — tarjetas de teoría de las unidades 1 a 10.
 - `js/store.js` — progreso, XP, rachas, corazones, logros y estadísticas por track.
 - `js/python.js`, `js/pyworker.js` — motor Python (Pyodide) offline.

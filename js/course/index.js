@@ -1,22 +1,26 @@
-// Course index: a Python track (22 units) and a Kali Linux cybersecurity track (8 units).
+// Course index: a Python track (32 units) and a Kali Linux cybersecurity track (12 units).
 import { part1 } from './part1.js';
 import { part2 } from './part2.js';
 import { part3 } from './part3.js';
 import { part4 } from './part4.js';
 import { part5 } from './part5.js';
 import { part6 } from './part6.js';
+import { part7 } from './part7.js';
+import { part8 } from './part8.js';
+import { part9 } from './part9.js';
 import { securityCourse } from './security.js';
+import { security2 } from './security2.js';
 import { legacyTheory } from './theory.js';
 
-export const pythonCourse = [...part1, ...part2, ...part3, ...part4, ...part5, ...part6];
-export const kaliCourse = securityCourse;
+export const pythonCourse = [...part1, ...part2, ...part3, ...part4, ...part5, ...part6, ...part7, ...part8, ...part9];
+export const kaliCourse = [...securityCourse, ...security2];
 
 export const tracks = [
   {
     id: 'python',
     title: 'Python',
     subtitle: 'De cero a proyectos reales',
-    description: '22 unidades con teoría clara, ejemplos y práctica real en tu navegador.',
+    description: '32 unidades con teoría clara, ejemplos y práctica real en tu navegador.',
     emoji: '🐍',
     color: '#57cc99',
     route: '#/',
@@ -26,7 +30,7 @@ export const tracks = [
     id: 'kali',
     title: 'Ciberseguridad con Kali Linux',
     subtitle: 'Aprende ética, redes y defensa',
-    description: '8 unidades para aprender seguridad informática en un laboratorio legal y propio.',
+    description: '12 unidades para aprender seguridad informática en un laboratorio legal y propio.',
     emoji: '🛡️',
     color: '#22d3ee',
     route: '#/kali',

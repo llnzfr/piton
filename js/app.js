@@ -5,6 +5,8 @@ import { python } from './python.js';
 
 const app = document.getElementById('app');
 const toastRoot = document.getElementById('toast-root');
+const SITE_URL = 'https://7owy.fun';
+const APP_VERSION = 'v3.0.0';
 
 // ---------- state ----------
 let state = S.loadState(localStorage);
@@ -28,6 +30,18 @@ function commit(now = Date.now()) {
 // ---------- helpers ----------
 function esc(s) { return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 function fmt(s) { return esc(s).replace(/`([^`]+)`/g, '<code>$1</code>'); }
+function siteFooter(note = '') {
+  return `<footer class="site-footer">${note ? `<span class="site-foot-note">${note}</span>` : ''}<a class="site-link" href="${SITE_URL}" target="_blank" rel="noopener noreferrer"><span class="site-globe">🌐</span><span class="site-link-text"><b>Mi website</b><small>7owy.fun</small></span><span class="site-arrow">↗</span></a></footer>`;
+}
+function trackLessons(track) { return track.units.flatMap((u) => u.lessons); }
+function nextPendingLesson(track) {
+  const lessons = trackLessons(track);
+  const doneIds = new Set(lessons.filter((l) => state.lessons[l.id]?.done).map((l) => l.id));
+  for (let i = 0; i < lessons.length; i += 1) {
+    if (!doneIds.has(lessons[i].id)) return i === 0 || doneIds.has(lessons[i - 1].id) ? lessons[i] : null;
+  }
+  return null;
+}
 function h(tag, attrs, children) {
   const el = document.createElement(tag);
   if (attrs) for (const k in attrs) if (k === 'class') el.className = attrs[k]; else if (k === 'style') el.setAttribute('style', attrs[k]); else el.setAttribute(k, attrs[k]);
@@ -125,15 +139,23 @@ window.addEventListener('hashchange', render);
 function renderWelcome() {
   setHtml(`
     <div class="screen welcome">
+      <div class="welcome-glow" aria-hidden="true"></div>
       <img class="hero" src="./assets/img/mascot-640.png" alt="Mascota Pitón" />
-      <h1>Aprende Python</h1>
-      <p class="lead">Lecciones cortas, práctica real y un repaso que se adapta a ti. Funciona sin conexión.</p>
+      <span class="welcome-pill">🐍 Python + 🛡️ Kali Linux · 100 % sin conexión</span>
+      <h1>Aprende Python <span class="grad-text">de verdad</span></h1>
+      <p class="lead">De cero a proyectos reales, con teoría clara, práctica en tu navegador y un curso de ciberseguridad con Kali Linux.</p>
+      <div class="hero-stats">
+        <div class="hero-stat"><b>32</b><span>unidades de Python</span></div>
+        <div class="hero-stat"><b>12</b><span>unidades de Kali</span></div>
+        <div class="hero-stat"><b>1056</b><span>ejercicios</span></div>
+        <div class="hero-stat"><b>176</b><span>tarjetas de teoría</span></div>
+      </div>
       <ul class="feature-list">
-        <li><span>🐍</span><span><b>22 unidades de Python</b> · desde print hasta POO, APIs, SQLite y proyectos.</span></li>
-        <li><span>🛡️</span><span><b>8 unidades de Ciberseguridad</b> con Kali Linux, en un laboratorio legal.</span></li>
-        <li><span>⚡</span><span><b>720 ejercicios</b> y <b>120 tarjetas de teoría</b> que explican cada tema paso a paso.</span></li>
+        <li><span>🐍</span><span><b>Python completo:</b> 32 unidades y 128 lecciones, desde print hasta algoritmos, SQL, APIs, proyectos y entrevistas.</span></li>
+        <li><span>🛡️</span><span><b>Ciberseguridad con Kali Linux:</b> 12 unidades y 48 lecciones, siempre en laboratorio legal y con avisos éticos.</span></li>
+        <li><span>⚡</span><span><b>1056 ejercicios</b> y <b>176 tarjetas de teoría</b> con ejemplos, consejos y práctica real.</span></li>
         <li><span>🧠</span><span><b>Python de verdad</b> en tu navegador, sin wifi.</span></li>
-        <li><span>🔥</span><span><b>Rachas y metas</b> para no perder el ritmo.</span></li>
+        <li><span>🔥</span><span><b>Rachas, logros y repaso inteligente</b> para no perder el ritmo.</span></li>
       </ul>
       <label class="field-label" for="welcome-name">Tu nombre (opcional)</label>
       <input id="welcome-name" class="input" type="text" maxlength="20" placeholder="Ana" />
@@ -146,7 +168,7 @@ function renderWelcome() {
       <div style="margin-top:16px">
         <button id="start-btn" class="btn primary">Empezar 🚀</button>
       </div>
-      <p class="muted small" style="text-align:center;margin-top:14px">Hecho por llnzfr · v2.0.0</p>
+      ${siteFooter(`Hecho por llnzfr · ${APP_VERSION}`)}
     </div>
   `);
   let goal = 40;
@@ -171,15 +193,17 @@ function pathHtml(units) {
   units.forEach((u, ui) => {
     const doneLessons = u.lessons.filter((l) => state.lessons[l.id]?.done).length;
     const unitDone = doneLessons === u.lessons.length;
+    const pct = Math.round((doneLessons / u.lessons.length) * 100);
     const prevUnitDone = ui === 0 || units[ui - 1].lessons.every((l) => state.lessons[l.id]?.done);
     const uc = u.color;
-    html.push(`<div class="unit-card" style="--uc:${uc}">`);
+    html.push(`<div class="unit-card ${unitDone ? 'completed' : ''}" style="--uc:${uc}">`);
     html.push(`<div class="unit-head">`);
     html.push(`<div class="unit-emoji">${u.emoji}</div>`);
-    html.push(`<div><div class="unit-title">${esc(u.title)}</div><div class="unit-sub">${esc(u.description)}</div></div>`);
+    html.push(`<div class="unit-head-text"><div class="unit-title">${esc(u.title)}</div><div class="unit-sub">${esc(u.description)}</div></div>`);
     if (unitDone) html.push(`<span class="unit-done-badge">✅ Completada</span>`);
-    else html.push(`<span class="unit-progress">${doneLessons}/${u.lessons.length} lecciones</span>`);
+    else html.push(`<span class="unit-progress">${doneLessons}/${u.lessons.length}</span>`);
     html.push(`</div>`);
+    html.push(`<div class="unit-meter" aria-hidden="true"><i style="width:${pct}%"></i></div>`);
     html.push(`<div class="path">`);
     const shifts = [0, 44, 0, -44];
     u.lessons.forEach((l, li) => {
@@ -190,9 +214,9 @@ function pathHtml(units) {
       const cls = done ? 'done' : isCurrent ? 'current' : unlocked ? 'open' : 'locked';
       const icon = done ? '✓' : isCurrent ? '▶' : unlocked ? '○' : '🔒';
       const sub = done ? `Mejor: ${Math.round((state.lessons[l.id].best || 0) * 100)}%` : unlocked ? 'Disponible' : 'Bloqueada';
-      html.push(`<div class="node-wrap" style="--shift:${shifts[li % 4]}px">`);
+      html.push(`<div class="node-wrap ${cls}" style="--shift:${shifts[li % 4]}px">`);
       html.push(`<button class="node ${cls}" data-lesson="${l.id}" style="--uc:${uc}" aria-label="${esc(l.title)}">${icon}</button>`);
-      html.push(`<div class="node-info"><span class="node-title">${esc(l.title)}</span><span class="node-sub">${esc(sub)}</span></div>`);
+      html.push(`<div class="node-info"><span class="node-title"><span class="node-num">${li + 1}</span>${esc(l.title)}</span><span class="node-sub">${esc(sub)}</span></div>`);
       html.push(`</div>`);
     });
     html.push(`</div></div>`);
@@ -223,38 +247,58 @@ function renderHome() {
   const goal = state.profile.dailyGoal;
   const pct = Math.min(100, Math.round((todayXp / goal) * 100));
   const level = stats.level;
+  const pyTotal = stats.pythonLessonsTotal;
+  const pyPct = pyTotal ? Math.round((stats.pythonLessonsDone / pyTotal) * 100) : 0;
+  const nextLesson = nextPendingLesson(pythonTrack);
+  const kaliTrack = tracks.find((t) => t.id === 'kali');
+  const kaliLessons = trackLessons(kaliTrack);
+  const kaliExercises = kaliLessons.reduce((n, l) => n + l.exercises.length, 0);
   setHtml(`
-    <div class="screen">
+    <div class="screen home-screen">
       ${topbar()}
       <div class="card goal-card">
-        <img src="./assets/img/mascot-320.png" alt="" />
+        <div class="goal-avatar"><img src="./assets/img/mascot-320.png" alt="" /><span class="goal-level">${level.level}</span></div>
         <div class="grow">
-          <div class="goal-head"><span>Hola, ${esc(name)} 👋</span><span class="muted">Nivel ${level.level}</span></div>
+          <div class="goal-head"><span>Hola, ${esc(name)} 👋</span><span class="level-tag">Nivel ${level.level}</span></div>
           <div class="bar"><i style="width:${pct}%"></i></div>
           <div class="goal-meta">
             <span class="muted small">Meta diaria ${todayXp}/${goal} XP</span>
-            ${stats.goalMet ? '<span class="chip" style="color:#86efac;border-color:rgba(87,204,153,.4)">✅ Meta conseguida</span>' : `<span class="muted small">Te faltan ${Math.max(0, goal - todayXp)} XP</span>`}
+            ${stats.goalMet ? '<span class="chip good-chip">✅ Meta conseguida</span>' : `<span class="muted small">Faltan ${Math.max(0, goal - todayXp)} XP</span>`}
           </div>
-          <div class="bar" style="height:6px;margin-top:8px"><i style="width:${level.progress * 100}%"></i></div>
-          <div class="muted small" style="margin-top:4px">${level.xpInLevel}/${level.xpForNext} XP para el nivel ${level.level + 1}</div>
+          <div class="bar subtle" style="height:6px;margin-top:8px"><i style="width:${level.progress * 100}%"></i></div>
+          <div class="muted small" style="margin-top:4px">${level.xpInLevel}/${level.xpForNext} XP para el nivel ${level.level + 1} · ${state.xp} XP totales</div>
+        </div>
+      </div>
+      <div class="card track-summary" style="--tc:#57cc99">
+        <div class="ts-head">
+          <div class="ts-title"><span class="ts-ic">🐍</span><div><b>Ruta Python</b><span class="muted small">${pythonTrack.units.length} unidades · ${pyTotal} lecciones</span></div></div>
+          <span class="ts-pct">${pyPct}%</span>
+        </div>
+        <div class="bar"><i style="width:${pyPct}%"></i></div>
+        <div class="ts-foot">
+          <span class="muted small">${stats.pythonLessonsDone}/${pyTotal} lecciones completadas</span>
+          ${nextLesson ? `<button class="btn primary small ts-btn" id="continue-btn">▶ Continuar</button>` : '<span class="chip good-chip">✅ Ruta completada</span>'}
         </div>
       </div>
       <a class="card kali-promo" href="#/kali">
         <div class="track-emoji">🛡️</div>
         <div class="grow">
-          <b>Nuevo: Ciberseguridad con Kali Linux</b>
-          <span class="muted small">8 unidades · 32 lecciones · 192 ejercicios. Aprende en un laboratorio legal.</span>
+          <b>Ruta Ciberseguridad con Kali Linux</b>
+          <span class="muted small">${kaliTrack.units.length} unidades · ${kaliLessons.length} lecciones · ${kaliExercises} ejercicios. Aprende en un laboratorio legal.</span>
         </div>
         <span class="promo-arrow">→</span>
       </a>
+      <div class="path-head"><span class="path-title">Tu camino en Python</span><span class="muted small">Toca una lección para empezar</span></div>
       <div id="path"></div>
-      <p class="footer-note">Hecho con 💚 por llnzfr · v2.0.0</p>
+      ${siteFooter(`Hecho con 💚 por llnzfr · ${APP_VERSION}`)}
     </div>
     ${tabbar('home')}
   `);
   const path = document.getElementById('path');
   path.innerHTML = pathHtml(pythonTrack.units);
   bindPath(path, pythonTrack.units);
+  const cont = document.getElementById('continue-btn');
+  if (cont && nextLesson) cont.addEventListener('click', () => go('#/lesson/' + nextLesson.id));
   bindTabbar();
   updateChips();
 }
@@ -263,6 +307,8 @@ function renderKali() {
   const track = tracks.find((t) => t.id === 'kali');
   const lessonsTotal = track.units.reduce((n, u) => n + u.lessons.length, 0);
   const lessonsDone = track.units.reduce((n, u) => n + u.lessons.filter((l) => state.lessons[l.id]?.done).length, 0);
+  const exercisesTotal = track.units.reduce((n, u) => n + u.lessons.reduce((m, l) => m + l.exercises.length, 0), 0);
+  const unitsDone = track.units.filter((u) => u.lessons.every((l) => state.lessons[l.id]?.done)).length;
   const pct = Math.min(100, Math.round((lessonsDone / lessonsTotal) * 100));
   setHtml(`
     <div class="screen">
@@ -273,12 +319,13 @@ function renderKali() {
           <div class="unit-title">${esc(track.title)}</div>
           <p class="muted small" style="margin:4px 0 8px">${esc(track.description)}</p>
           <div class="bar"><i style="width:${pct}%"></i></div>
-          <div class="muted small">${lessonsDone}/${lessonsTotal} lecciones · ${track.units.filter((u) => u.lessons.every((l) => state.lessons[l.id]?.done)).length}/${track.units.length} unidades</div>
+          <div class="muted small">${lessonsDone}/${lessonsTotal} lecciones · ${unitsDone}/${track.units.length} unidades · ${exercisesTotal} ejercicios</div>
         </div>
       </div>
       <div class="card legal-note">⚖️ <b>Solo para prácticas legales.</b> Aprende en tu propio laboratorio (máquinas virtuales aisladas) o con autorización escrita. Nunca pruebes técnicas en sistemas ajenos.</div>
+      <div class="path-head"><span class="path-title">Ruta Kali Linux</span><span class="muted small">${track.units.length} unidades · ${lessonsTotal} lecciones</span></div>
       <div id="path"></div>
-      <p class="footer-note">Kali Linux · 8 unidades · 192 ejercicios · <a href="#/">Volver a Python</a></p>
+      ${siteFooter(`Kali Linux · ${track.units.length} unidades · ${exercisesTotal} ejercicios · <a href="#/">Volver a Python</a>`)}
     </div>
     ${tabbar('kali')}
   `);
@@ -341,6 +388,7 @@ function renderNoHearts(retry, back = '#/') {
         <button class="btn ghost" id="inf-btn">Activar corazones infinitos</button>
         <button class="btn ghost" id="back-btn">Volver al inicio</button>
       </div>
+      ${siteFooter()}
     </div>
   `);
   const retryBtn = document.getElementById('retry-btn');
@@ -408,6 +456,7 @@ function renderExercise() {
       </header>
       <main class="lesson-body" id="lesson-body"></main>
       <footer class="lesson-foot" id="lesson-foot"></footer>
+      ${siteFooter()}
     </div>
   `);
   document.getElementById('lesson-exit').addEventListener('click', () => {
@@ -528,6 +577,7 @@ function showResults() {
         <button class="btn ghost" id="res-repeat">Repetir lección</button>
         ${session.mode !== 'lesson' ? `<button class="btn ghost" id="res-review">Volver a repasar</button>` : ''}
       </div>
+      ${siteFooter(`Pitón · ${APP_VERSION}`)}
     </div>
   `);
   const nextBtn = document.getElementById('res-next');
@@ -841,6 +891,7 @@ function renderReview() {
         <h3 style="margin:0 0 10px">Repasar por unidad</h3>
         ${unitsHtml}
       </div>
+      ${siteFooter('Repasa lo que más te cuesta y consolida lo aprendido')}
     </div>
     ${tabbar('review')}
   `);
@@ -883,6 +934,8 @@ function renderPlayground() {
           { n: 'Clase', c: 'class Perro:\n    def __init__(self, nombre):\n        self.nombre = nombre\n\n    def ladrar(self):\n        return f"{self.nombre}: guau"\n\nprint(Perro("Toby").ladrar())' },
           { n: 'Hash SHA-256', c: 'import hashlib\nprint(hashlib.sha256(b"hola").hexdigest())' },
           { n: 'Contar letras', c: 'from collections import Counter\nprint(Counter("banana").most_common())' },
+          { n: 'SQLite', c: 'import sqlite3\ncon = sqlite3.connect(":memory:")\ncon.execute("CREATE TABLE t (x INTEGER)")\ncon.execute("INSERT INTO t VALUES (5)")\nprint(con.execute("SELECT x FROM t").fetchone()[0])' },
+          { n: 'Fecha', c: 'from datetime import date\nhoy = date.today()\nprint(hoy.strftime("%d/%m/%Y"))' },
         ].map((ex) => `<button class="example-chip" data-code="${esc(ex.c)}">${esc(ex.n)}</button>`).join('')}
       </div>
       <textarea class="editor" id="pg-code" spellcheck="false" autocapitalize="off" autocorrect="off" autocomplete="off" wrap="off">${esc(code)}</textarea>
@@ -891,6 +944,7 @@ function renderPlayground() {
         <button class="btn ghost" id="pg-clear" style="flex:1">Limpiar</button>
       </div>
       <div class="console hidden" id="pg-console"></div>
+      ${siteFooter('Practica Python libre sin conexión')}
     </div>
     ${tabbar('playground')}
   `);
@@ -935,6 +989,10 @@ function renderProfile() {
   const level = stats.level;
   const weekly = S.weeklyXp(s, Date.now());
   const maxW = Math.max(1, ...weekly.map((d) => d.xp));
+  const pythonTrack = tracks.find((t) => t.id === 'python');
+  const kaliTrack = tracks.find((t) => t.id === 'kali');
+  const pyPct = stats.pythonLessonsTotal ? Math.round((stats.pythonLessonsDone / stats.pythonLessonsTotal) * 100) : 0;
+  const kaliPct = stats.kaliLessonsTotal ? Math.round((stats.kaliLessonsDone / stats.kaliLessonsTotal) * 100) : 0;
   const achHtml = S.ACHIEVEMENTS.map((a) => {
     const unlocked = !!s.achievements[a.id];
     return `<div class="ach ${unlocked ? '' : 'locked'}">
@@ -962,6 +1020,19 @@ function renderProfile() {
         <div class="stat"><span class="em">🏅</span><div><b>${Object.keys(s.achievements).length}/${S.ACHIEVEMENTS.length}</b><span>Logros</span></div></div>
         <div class="stat"><span class="em">🐍</span><div><b>${stats.pythonLessonsDone}/${stats.pythonLessonsTotal}</b><span>Lecciones de Python</span></div></div>
         <div class="stat"><span class="em">🛡️</span><div><b>${stats.kaliLessonsDone}/${stats.kaliLessonsTotal}</b><span>Lecciones de Kali</span></div></div>
+      </div>
+      <div class="card progress-card">
+        <h3 style="margin:0 0 12px">Progreso por ruta</h3>
+        <div class="tp-row">
+          <div class="tp-head"><span>🐍 Python</span><b>${pyPct}%</b></div>
+          <div class="bar"><i style="width:${pyPct}%"></i></div>
+          <div class="muted small">${stats.pythonLessonsDone}/${stats.pythonLessonsTotal} lecciones · ${stats.pythonUnitsDone}/${pythonTrack.units.length} unidades</div>
+        </div>
+        <div class="tp-row kali">
+          <div class="tp-head"><span>🛡️ Kali Linux</span><b>${kaliPct}%</b></div>
+          <div class="bar"><i style="width:${kaliPct}%"></i></div>
+          <div class="muted small">${stats.kaliLessonsDone}/${stats.kaliLessonsTotal} lecciones · ${stats.kaliUnitsDone}/${kaliTrack.units.length} unidades</div>
+        </div>
       </div>
       <div class="card" style="margin-top:14px">
         <h3 style="margin:0 0 10px">XP de la última semana</h3>
@@ -1022,7 +1093,7 @@ function renderProfile() {
         </ol>
         <p class="muted small" style="margin:10px 0 0">Si borras los datos del sitio, tendrás que volver a descargarlo.</p>
       </div>
-      <p class="footer-note">Pitón v2.0.0 · Hecho por llnzfr</p>
+      ${siteFooter(`Pitón · ${APP_VERSION} · Hecho por llnzfr`)}
     </div>
     ${tabbar('profile')}
   `);

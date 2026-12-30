@@ -16,14 +16,14 @@ import {
   nextLessonInTrack,
 } from '../js/course/index.js';
 
-test('two tracks: Python (22 units) and Kali Linux (8 units)', () => {
+test('two tracks: Python (32 units) and Kali Linux (12 units)', () => {
   assert.equal(tracks.length, 2);
   assert.equal(tracks[0].id, 'python');
   assert.equal(tracks[1].id, 'kali');
-  assert.equal(pythonCourse.length, 22);
-  assert.equal(kaliCourse.length, 8);
+  assert.equal(pythonCourse.length, 32);
+  assert.equal(kaliCourse.length, 12);
   assert.equal(course, pythonCourse);
-  assert.equal(allUnits.length, 30);
+  assert.equal(allUnits.length, 44);
   for (const t of tracks) {
     assert.ok(t.title && t.description && t.emoji && t.color && t.route, `track ${t.id} is complete`);
     assert.ok(t.units.length >= 8, `track ${t.id} has units`);
@@ -52,17 +52,17 @@ test('every unit and lesson is well formed and has 6 exercises', () => {
       }
     }
   }
-  assert.equal(allLessons.length, 120);
-  assert.equal(allExercises.length, 720);
+  assert.equal(allLessons.length, 176);
+  assert.equal(allExercises.length, 1056);
 });
 
-test('Python track has 88 lessons and 528 exercises; Kali has 32 and 192', () => {
+test('Python track has 128 lessons and 768 exercises; Kali has 48 and 288', () => {
   const count = (units) => {
     const lessons = units.flatMap((u) => u.lessons);
     return { lessons: lessons.length, exercises: lessons.reduce((n, l) => n + l.exercises.length, 0) };
   };
-  assert.deepEqual(count(pythonCourse), { lessons: 88, exercises: 528 });
-  assert.deepEqual(count(kaliCourse), { lessons: 32, exercises: 192 });
+  assert.deepEqual(count(pythonCourse), { lessons: 128, exercises: 768 });
+  assert.deepEqual(count(kaliCourse), { lessons: 48, exercises: 288 });
 });
 
 test('every lesson has a theory card with valid blocks', () => {
@@ -144,7 +144,7 @@ test('every exercise is well formed', () => {
         assert.fail(`unknown type ${e.type} in ${e.id}`);
     }
   }
-  assert.ok(codeCount >= 110, `expected at least 110 code exercises, got ${codeCount}`);
+  assert.ok(codeCount >= 170, `expected at least 170 code exercises, got ${codeCount}`);
   assert.ok(choiceCount >= 300, `expected many choice exercises, got ${choiceCount}`);
   assert.ok(fillCount >= 150, `expected many fill exercises, got ${fillCount}`);
   assert.ok(orderCount >= 55, `expected many order exercises, got ${orderCount}`);
@@ -175,8 +175,33 @@ test('lookup and track helpers work', () => {
   assert.equal(trackOfLesson('u1l1').id, 'python');
   assert.equal(trackOfLesson('k1l1').id, 'kali');
   assert.equal(trackOfLesson('nope'), null);
-  assert.equal(nextLessonInTrack('u22l4'), null, 'last Python lesson has no next in its track');
+  assert.equal(nextLessonInTrack('u32l4'), null, 'last Python lesson has no next in its track');
   assert.equal(nextLessonInTrack('u10l4').id, 'u11l1');
+  assert.equal(nextLessonInTrack('u22l4').id, 'u23l1');
   assert.equal(nextLessonInTrack('u1l1').id, 'u1l2');
+  assert.equal(nextLessonInTrack('k8l4').id, 'k9l1');
   assert.equal(nextLessonInTrack('k1l4').id, 'k2l1');
+  assert.equal(nextLessonInTrack('k12l4'), null, 'last Kali lesson has no next in its track');
+});
+
+test('new advanced units exist with clear topics', () => {
+  const titles = Object.fromEntries(allUnits.map((u) => [u.id, u.title]));
+  assert.equal(titles.u23, 'Algoritmos y lógica');
+  assert.equal(titles.u24, 'Estructuras de datos propias');
+  assert.equal(titles.u28, 'SQL avanzado con SQLite');
+  assert.equal(titles.u30, 'Desarrollo web y APIs con Python');
+  assert.equal(titles.u31, 'Git, testing y calidad');
+  assert.equal(titles.u32, 'Proyecto final y entrevistas');
+  assert.equal(titles.k9, 'Redes avanzadas y Wi-Fi ético');
+  assert.equal(titles.k10, 'Respuesta a incidentes y Blue Team');
+  assert.equal(titles.k11, 'OSINT y reconocimiento pasivo');
+  assert.equal(titles.k12, 'Carrera, CTFs y especializaciones');
+  for (const id of ['u23', 'u24', 'u25', 'u26', 'u27', 'u28', 'u29', 'u30', 'u31', 'u32', 'k9', 'k10', 'k11', 'k12']) {
+    const unit = findUnit(id);
+    assert.ok(unit, `unit ${id} exists`);
+    assert.equal(unit.lessons.length, 4, `unit ${id} has 4 lessons`);
+    for (const l of unit.lessons) {
+      assert.ok(l.theory && l.theory.blocks.length >= 4, `lesson ${l.id} has rich theory`);
+    }
+  }
 });

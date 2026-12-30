@@ -220,17 +220,20 @@ test('achievements unlock once and cover the main milestones', () => {
   assert.ok(all.includes('all-units'));
   assert.ok(all.includes('kali-all'));
   assert.ok(all.includes('kali-first'));
+  assert.ok(all.includes('kali-6'));
   assert.ok(all.includes('perfect-5'));
+  assert.ok(all.includes('perfect-50'));
+  assert.ok(all.includes('lessons-150'));
   assert.ok(evaluateAchievements(s, T0).length === 0);
 });
 
 test('stats separate Python and Kali progress', () => {
   const s = createState(T0);
   let stats = computeStats(s, T0);
-  assert.equal(stats.lessonsTotal, 120);
-  assert.equal(stats.unitsTotal, 30);
-  assert.equal(stats.pythonLessonsTotal, 88);
-  assert.equal(stats.kaliLessonsTotal, 32);
+  assert.equal(stats.lessonsTotal, 176);
+  assert.equal(stats.unitsTotal, 44);
+  assert.equal(stats.pythonLessonsTotal, 128);
+  assert.equal(stats.kaliLessonsTotal, 48);
   assert.equal(stats.kaliUnitsDone, 0);
   for (const lesson of findUnit('k1').lessons) completeLesson(s, lesson, 6, 6, T0);
   stats = computeStats(s, T0);
