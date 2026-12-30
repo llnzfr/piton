@@ -1,27 +1,89 @@
 // Curriculum structure tests. Run with: node --test tests/
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { course, allLessons, allExercises, findExercise, findLesson, findUnit } from '../js/course/index.js';
+import {
+  course,
+  pythonCourse,
+  kaliCourse,
+  tracks,
+  allUnits,
+  allLessons,
+  allExercises,
+  findExercise,
+  findLesson,
+  findUnit,
+  trackOfLesson,
+  nextLessonInTrack,
+} from '../js/course/index.js';
 
-test('course has 10 units, 4 lessons each, 6 exercises each', () => {
-  assert.equal(course.length, 10);
-  const ids = new Set();
-  for (const u of course) {
+test('two tracks: Python (22 units) and Kali Linux (8 units)', () => {
+  assert.equal(tracks.length, 2);
+  assert.equal(tracks[0].id, 'python');
+  assert.equal(tracks[1].id, 'kali');
+  assert.equal(pythonCourse.length, 22);
+  assert.equal(kaliCourse.length, 8);
+  assert.equal(course, pythonCourse);
+  assert.equal(allUnits.length, 30);
+  for (const t of tracks) {
+    assert.ok(t.title && t.description && t.emoji && t.color && t.route, `track ${t.id} is complete`);
+    assert.ok(t.units.length >= 8, `track ${t.id} has units`);
+  }
+});
+
+test('every unit and lesson is well formed and has 6 exercises', () => {
+  const unitIds = new Set();
+  const lessonIds = new Set();
+  const exerciseIds = new Set();
+  for (const u of allUnits) {
     assert.ok(u.id && u.title && u.description && u.color && u.emoji, `unit ${u.id} is complete`);
+    assert.ok(!unitIds.has(u.id), `duplicate unit id ${u.id}`);
+    unitIds.add(u.id);
     assert.equal(u.lessons.length, 4, `unit ${u.id} has 4 lessons`);
     for (const l of u.lessons) {
       assert.ok(l.id && l.title, `lesson ${l.id} is complete`);
+      assert.ok(!lessonIds.has(l.id), `duplicate lesson id ${l.id}`);
+      lessonIds.add(l.id);
       assert.equal(l.exercises.length, 6, `lesson ${l.id} has 6 exercises`);
       for (const e of l.exercises) {
-        assert.ok(!ids.has(e.id), `duplicate exercise id ${e.id}`);
-        ids.add(e.id);
+        assert.ok(!exerciseIds.has(e.id), `duplicate exercise id ${e.id}`);
+        exerciseIds.add(e.id);
         assert.ok(e.id.startsWith(`${l.id}-e`), `id ${e.id} follows convention`);
         assert.ok(e.prompt && e.explain, `exercise ${e.id} has prompt and explain`);
       }
     }
   }
-  assert.equal(allLessons.length, 40);
-  assert.equal(allExercises.length, 240);
+  assert.equal(allLessons.length, 120);
+  assert.equal(allExercises.length, 720);
+});
+
+test('Python track has 88 lessons and 528 exercises; Kali has 32 and 192', () => {
+  const count = (units) => {
+    const lessons = units.flatMap((u) => u.lessons);
+    return { lessons: lessons.length, exercises: lessons.reduce((n, l) => n + l.exercises.length, 0) };
+  };
+  assert.deepEqual(count(pythonCourse), { lessons: 88, exercises: 528 });
+  assert.deepEqual(count(kaliCourse), { lessons: 32, exercises: 192 });
+});
+
+test('every lesson has a theory card with valid blocks', () => {
+  for (const l of allLessons) {
+    assert.ok(l.theory && Array.isArray(l.theory.blocks), `${l.id} has theory blocks`);
+    assert.ok(l.theory.blocks.length >= 2, `${l.id} theory has at least 2 blocks`);
+    for (const b of l.theory.blocks) {
+      if (typeof b === 'string') {
+        assert.ok(b.trim().length > 0, `${l.id} has a non-empty paragraph`);
+      } else {
+        assert.equal(typeof b, 'object', `${l.id} block is string or object`);
+        const kinds = ['code', 'list', 'tip', 'warn', 'h'].filter((k) => b[k] != null);
+        assert.equal(kinds.length, 1, `${l.id} block has exactly one known kind`);
+        if (b.code != null) assert.equal(typeof b.code, 'string');
+        if (b.list != null) assert.ok(Array.isArray(b.list) && b.list.length > 0);
+        if (b.tip != null) assert.equal(typeof b.tip, 'string');
+        if (b.warn != null) assert.equal(typeof b.warn, 'string');
+        if (b.h != null) assert.equal(typeof b.h, 'string');
+      }
+    }
+  }
 });
 
 test('every exercise is well formed', () => {
@@ -82,17 +144,39 @@ test('every exercise is well formed', () => {
         assert.fail(`unknown type ${e.type} in ${e.id}`);
     }
   }
-  assert.ok(codeCount >= 45, `expected at least 45 code exercises, got ${codeCount}`);
-  assert.ok(choiceCount >= 80, `expected many choice exercises, got ${choiceCount}`);
-  assert.ok(fillCount >= 50, `expected many fill exercises, got ${fillCount}`);
-  assert.ok(orderCount >= 25, `expected many order exercises, got ${orderCount}`);
+  assert.ok(codeCount >= 110, `expected at least 110 code exercises, got ${codeCount}`);
+  assert.ok(choiceCount >= 300, `expected many choice exercises, got ${choiceCount}`);
+  assert.ok(fillCount >= 150, `expected many fill exercises, got ${fillCount}`);
+  assert.ok(orderCount >= 55, `expected many order exercises, got ${orderCount}`);
 });
 
-test('lookup helpers work', () => {
+test('Kali course is lab and ethics oriented', () => {
+  const texts = kaliCourse
+    .flatMap((u) => u.lessons)
+    .flatMap((l) => [l.title, ...l.exercises.map((e) => e.prompt), ...l.exercises.map((e) => e.explain)])
+    .join(' ')
+    .toLowerCase();
+  for (const word of ['autoriz', 'laboratorio', 'legal', 'kali']) {
+    assert.ok(texts.includes(word), `Kali content mentions ${word}`);
+  }
+  assert.ok(kaliCourse.some((u) => u.id === 'k5'), 'has cryptography unit');
+  assert.ok(kaliCourse.some((u) => u.id === 'k8'), 'has Python for security unit');
+});
+
+test('lookup and track helpers work', () => {
   assert.equal(findUnit('u1').lessons.length, 4);
   assert.equal(findLesson('u1l1').exercises.length, 6);
   assert.equal(findExercise('u1l1-e1').type, 'choice');
   assert.equal(findUnit('nope'), null);
   assert.equal(findLesson('nope'), null);
   assert.equal(findExercise('nope'), null);
+  assert.equal(findUnit('u11').title, 'Funciones avanzadas');
+  assert.equal(findUnit('k1').title, 'Fundamentos y laboratorio seguro');
+  assert.equal(trackOfLesson('u1l1').id, 'python');
+  assert.equal(trackOfLesson('k1l1').id, 'kali');
+  assert.equal(trackOfLesson('nope'), null);
+  assert.equal(nextLessonInTrack('u22l4'), null, 'last Python lesson has no next in its track');
+  assert.equal(nextLessonInTrack('u10l4').id, 'u11l1');
+  assert.equal(nextLessonInTrack('u1l1').id, 'u1l2');
+  assert.equal(nextLessonInTrack('k1l4').id, 'k2l1');
 });

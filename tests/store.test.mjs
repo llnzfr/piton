@@ -25,7 +25,7 @@ import {
   evaluateAchievements,
   pickReview,
 } from '../js/store.js';
-import { course, findLesson, findExercise, allLessons } from '../js/course/index.js';
+import { course, findLesson, findExercise, findUnit, allLessons } from '../js/course/index.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 const T0 = new Date(2026, 11, 29, 12, 0, 0).getTime();
@@ -217,8 +217,28 @@ test('achievements unlock once and cover the main milestones', () => {
   const all = evaluateAchievements(s, T0);
   assert.ok(all.includes('all-lessons'));
   assert.ok(all.includes('units-10'));
+  assert.ok(all.includes('all-units'));
+  assert.ok(all.includes('kali-all'));
+  assert.ok(all.includes('kali-first'));
   assert.ok(all.includes('perfect-5'));
   assert.ok(evaluateAchievements(s, T0).length === 0);
+});
+
+test('stats separate Python and Kali progress', () => {
+  const s = createState(T0);
+  let stats = computeStats(s, T0);
+  assert.equal(stats.lessonsTotal, 120);
+  assert.equal(stats.unitsTotal, 30);
+  assert.equal(stats.pythonLessonsTotal, 88);
+  assert.equal(stats.kaliLessonsTotal, 32);
+  assert.equal(stats.kaliUnitsDone, 0);
+  for (const lesson of findUnit('k1').lessons) completeLesson(s, lesson, 6, 6, T0);
+  stats = computeStats(s, T0);
+  assert.equal(stats.kaliLessonsDone, 4);
+  assert.equal(stats.kaliUnitsDone, 1);
+  assert.equal(stats.pythonLessonsDone, 0);
+  const unlocked = evaluateAchievements(s, T0);
+  assert.ok(unlocked.includes('kali-first'));
 });
 
 test('pickReview favours exercises with mistakes and skips unseen ones', () => {

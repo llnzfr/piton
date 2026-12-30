@@ -1,5 +1,5 @@
 // Pitón app: routing, screens, lesson player, state and PWA glue.
-import { course, allLessons, allExercises, findLesson, findUnit, findExercise } from './course/index.js';
+import { tracks, allUnits, findLesson, findUnit, findExercise, trackOfLesson, nextLessonInTrack } from './course/index.js';
 import * as S from './store.js';
 import { python } from './python.js';
 
@@ -115,6 +115,7 @@ async function render() {
   if (r.name === 'lesson' && r.arg) return startLessonRoute(r.arg);
   if (r.name === 'review') return renderReview();
   if (r.name === 'playground') return renderPlayground();
+  if (r.name === 'kali') return renderKali();
   if (r.name === 'profile') return renderProfile();
   return renderHome();
 }
@@ -128,8 +129,9 @@ function renderWelcome() {
       <h1>Aprende Python</h1>
       <p class="lead">Lecciones cortas, práctica real y un repaso que se adapta a ti. Funciona sin conexión.</p>
       <ul class="feature-list">
-        <li><span>🐍</span><span><b>10 unidades</b> · desde print hasta tu propia mini app.</span></li>
-        <li><span>⚡</span><span><b>240 ejercicios</b> con explicaciones y código real.</span></li>
+        <li><span>🐍</span><span><b>22 unidades de Python</b> · desde print hasta POO, APIs, SQLite y proyectos.</span></li>
+        <li><span>🛡️</span><span><b>8 unidades de Ciberseguridad</b> con Kali Linux, en un laboratorio legal.</span></li>
+        <li><span>⚡</span><span><b>720 ejercicios</b> y <b>120 tarjetas de teoría</b> que explican cada tema paso a paso.</span></li>
         <li><span>🧠</span><span><b>Python de verdad</b> en tu navegador, sin wifi.</span></li>
         <li><span>🔥</span><span><b>Rachas y metas</b> para no perder el ritmo.</span></li>
       </ul>
@@ -144,7 +146,7 @@ function renderWelcome() {
       <div style="margin-top:16px">
         <button id="start-btn" class="btn primary">Empezar 🚀</button>
       </div>
-      <p class="muted small" style="text-align:center;margin-top:14px">Hecho por llnzfr · v1.0.0</p>
+      <p class="muted small" style="text-align:center;margin-top:14px">Hecho por llnzfr · v2.0.0</p>
     </div>
   `);
   let goal = 40;
@@ -164,8 +166,58 @@ function renderWelcome() {
 }
 
 // ---------- home ----------
-function unitColor(u) { return u.color; }
+function pathHtml(units) {
+  const html = [];
+  units.forEach((u, ui) => {
+    const doneLessons = u.lessons.filter((l) => state.lessons[l.id]?.done).length;
+    const unitDone = doneLessons === u.lessons.length;
+    const prevUnitDone = ui === 0 || units[ui - 1].lessons.every((l) => state.lessons[l.id]?.done);
+    const uc = u.color;
+    html.push(`<div class="unit-card" style="--uc:${uc}">`);
+    html.push(`<div class="unit-head">`);
+    html.push(`<div class="unit-emoji">${u.emoji}</div>`);
+    html.push(`<div><div class="unit-title">${esc(u.title)}</div><div class="unit-sub">${esc(u.description)}</div></div>`);
+    if (unitDone) html.push(`<span class="unit-done-badge">✅ Completada</span>`);
+    else html.push(`<span class="unit-progress">${doneLessons}/${u.lessons.length} lecciones</span>`);
+    html.push(`</div>`);
+    html.push(`<div class="path">`);
+    const shifts = [0, 44, 0, -44];
+    u.lessons.forEach((l, li) => {
+      const done = !!state.lessons[l.id]?.done;
+      const prevLessonDone = li === 0 || !!state.lessons[u.lessons[li - 1].id]?.done;
+      const unlocked = prevUnitDone && prevLessonDone;
+      const isCurrent = !done && unlocked;
+      const cls = done ? 'done' : isCurrent ? 'current' : unlocked ? 'open' : 'locked';
+      const icon = done ? '✓' : isCurrent ? '▶' : unlocked ? '○' : '🔒';
+      const sub = done ? `Mejor: ${Math.round((state.lessons[l.id].best || 0) * 100)}%` : unlocked ? 'Disponible' : 'Bloqueada';
+      html.push(`<div class="node-wrap" style="--shift:${shifts[li % 4]}px">`);
+      html.push(`<button class="node ${cls}" data-lesson="${l.id}" style="--uc:${uc}" aria-label="${esc(l.title)}">${icon}</button>`);
+      html.push(`<div class="node-info"><span class="node-title">${esc(l.title)}</span><span class="node-sub">${esc(sub)}</span></div>`);
+      html.push(`</div>`);
+    });
+    html.push(`</div></div>`);
+  });
+  return html.join('');
+}
+
+function bindPath(pathEl, units) {
+  pathEl.addEventListener('click', (e) => {
+    const btn = e.target.closest('.node');
+    if (!btn) return;
+    const id = btn.dataset.lesson;
+    const lesson = findLesson(id);
+    if (!lesson) return;
+    const u = findUnit(lesson.unitId);
+    const li = u.lessons.findIndex((x) => x.id === id);
+    const prevUnitDone = units.indexOf(u) === 0 || units[units.indexOf(u) - 1].lessons.every((l) => state.lessons[l.id]?.done);
+    const prevLessonDone = li === 0 || !!state.lessons[u.lessons[li - 1].id]?.done;
+    if (!(prevUnitDone && prevLessonDone)) { toast('Completa la lección anterior para desbloquearla.', '🔒'); buzz(30); return; }
+    go('#/lesson/' + id);
+  });
+}
+
 function renderHome() {
+  const pythonTrack = tracks.find((t) => t.id === 'python');
   const name = state.profile.name || 'amigo';
   const todayXp = stats.todayXp;
   const goal = state.profile.dailyGoal;
@@ -187,56 +239,52 @@ function renderHome() {
           <div class="muted small" style="margin-top:4px">${level.xpInLevel}/${level.xpForNext} XP para el nivel ${level.level + 1}</div>
         </div>
       </div>
+      <a class="card kali-promo" href="#/kali">
+        <div class="track-emoji">🛡️</div>
+        <div class="grow">
+          <b>Nuevo: Ciberseguridad con Kali Linux</b>
+          <span class="muted small">8 unidades · 32 lecciones · 192 ejercicios. Aprende en un laboratorio legal.</span>
+        </div>
+        <span class="promo-arrow">→</span>
+      </a>
       <div id="path"></div>
-      <p class="footer-note">Hecho con 💚 por llnzfr · v1.0.0</p>
+      <p class="footer-note">Hecho con 💚 por llnzfr · v2.0.0</p>
     </div>
     ${tabbar('home')}
   `);
   const path = document.getElementById('path');
-  const html = [];
-  course.forEach((u, ui) => {
-    const doneLessons = u.lessons.filter((l) => state.lessons[l.id]?.done).length;
-    const unitDone = doneLessons === 4;
-    const prevUnitDone = ui === 0 || course[ui - 1].lessons.every((l) => state.lessons[l.id]?.done);
-    const uc = u.color;
-    html.push(`<div class="unit-card" style="--uc:${uc}">`);
-    html.push(`<div class="unit-head">`);
-    html.push(`<div class="unit-emoji">${u.emoji}</div>`);
-    html.push(`<div><div class="unit-title">${esc(u.title)}</div><div class="unit-sub">${esc(u.description)}</div></div>`);
-    if (unitDone) html.push(`<span class="unit-done-badge">✅ Completada</span>`);
-    else html.push(`<span class="unit-progress">${doneLessons}/4 lecciones</span>`);
-    html.push(`</div>`);
-    html.push(`<div class="path">`);
-    const shifts = [0, 44, 0, -44];
-    u.lessons.forEach((l, li) => {
-      const done = !!state.lessons[l.id]?.done;
-      const prevLessonDone = li === 0 || !!state.lessons[u.lessons[li - 1].id]?.done;
-      const unlocked = prevUnitDone && prevLessonDone;
-      const isCurrent = !done && unlocked;
-      const cls = done ? 'done' : isCurrent ? 'current' : unlocked ? 'open' : 'locked';
-      const icon = done ? '✓' : isCurrent ? '▶' : unlocked ? '○' : '🔒';
-      const sub = done ? `Mejor: ${Math.round((state.lessons[l.id].best || 0) * 100)}%` : unlocked ? 'Disponible' : 'Bloqueada';
-      html.push(`<div class="node-wrap" style="--shift:${shifts[li % 4]}px">`);
-      html.push(`<button class="node ${cls}" data-lesson="${l.id}" style="--uc:${uc}" aria-label="${esc(l.title)}">${icon}</button>`);
-      html.push(`<div class="node-info"><span class="node-title">${esc(l.title)}</span><span class="node-sub">${esc(sub)}</span></div>`);
-      html.push(`</div>`);
-    });
-    html.push(`</div></div>`);
-  });
-  path.innerHTML = html.join('');
-  path.addEventListener('click', (e) => {
-    const btn = e.target.closest('.node');
-    if (!btn) return;
-    const id = btn.dataset.lesson;
-    const lesson = findLesson(id);
-    if (!lesson) return;
-    const u = findUnit(lesson.unitId);
-    const li = u.lessons.findIndex((x) => x.id === id);
-    const prevUnitDone = u === course[0] || course[course.indexOf(u) - 1].lessons.every((l) => state.lessons[l.id]?.done);
-    const prevLessonDone = li === 0 || !!state.lessons[u.lessons[li - 1].id]?.done;
-    if (!(prevUnitDone && prevLessonDone)) { toast('Completa la lección anterior para desbloquearla.', '🔒'); buzz(30); return; }
-    go('#/lesson/' + id);
-  });
+  path.innerHTML = pathHtml(pythonTrack.units);
+  bindPath(path, pythonTrack.units);
+  bindTabbar();
+  updateChips();
+}
+
+function renderKali() {
+  const track = tracks.find((t) => t.id === 'kali');
+  const lessonsTotal = track.units.reduce((n, u) => n + u.lessons.length, 0);
+  const lessonsDone = track.units.reduce((n, u) => n + u.lessons.filter((l) => state.lessons[l.id]?.done).length, 0);
+  const pct = Math.min(100, Math.round((lessonsDone / lessonsTotal) * 100));
+  setHtml(`
+    <div class="screen">
+      ${topbar()}
+      <div class="card track-hero" style="--tc:${track.color}">
+        <div class="track-emoji">${track.emoji}</div>
+        <div class="grow">
+          <div class="unit-title">${esc(track.title)}</div>
+          <p class="muted small" style="margin:4px 0 8px">${esc(track.description)}</p>
+          <div class="bar"><i style="width:${pct}%"></i></div>
+          <div class="muted small">${lessonsDone}/${lessonsTotal} lecciones · ${track.units.filter((u) => u.lessons.every((l) => state.lessons[l.id]?.done)).length}/${track.units.length} unidades</div>
+        </div>
+      </div>
+      <div class="card legal-note">⚖️ <b>Solo para prácticas legales.</b> Aprende en tu propio laboratorio (máquinas virtuales aisladas) o con autorización escrita. Nunca pruebes técnicas en sistemas ajenos.</div>
+      <div id="path"></div>
+      <p class="footer-note">Kali Linux · 8 unidades · 192 ejercicios · <a href="#/">Volver a Python</a></p>
+    </div>
+    ${tabbar('kali')}
+  `);
+  const path = document.getElementById('path');
+  path.innerHTML = pathHtml(track.units);
+  bindPath(path, track.units);
   bindTabbar();
   updateChips();
 }
@@ -258,6 +306,7 @@ function tabbar(active) {
     { id: 'home', href: '#/', icon: '🏠', label: 'Inicio' },
     { id: 'review', href: '#/review', icon: '♻️', label: 'Repasar' },
     { id: 'playground', href: '#/playground', icon: '🐍', label: 'Python' },
+    { id: 'kali', href: '#/kali', icon: '🛡️', label: 'Kali' },
     { id: 'profile', href: '#/profile', icon: '👤', label: 'Perfil' },
   ];
   return `<nav class="tabbar" aria-label="Navegación principal"><div class="tabbar-inner">
@@ -271,12 +320,14 @@ function bindTabbar() { /* anchors handle navigation */ }
 function startLessonRoute(lessonId) {
   const lesson = findLesson(lessonId);
   if (!lesson) { go('#/'); return; }
-  if (!state.settings.infiniteHearts && stats.hearts <= 0) { renderNoHearts(() => startLessonRoute(lessonId)); return; }
   const u = findUnit(lesson.unitId);
-  startSession({ mode: 'lesson', lesson, exercises: lesson.exercises, title: lesson.title, accent: u.color, back: '#/' });
+  const track = trackOfLesson(lessonId);
+  const back = track ? track.route : '#/';
+  if (!state.settings.infiniteHearts && stats.hearts <= 0) { renderNoHearts(() => startLessonRoute(lessonId), back); return; }
+  startSession({ mode: 'lesson', lesson, exercises: lesson.exercises, theory: lesson.theory, title: lesson.title, accent: u.color, back });
 }
 
-function renderNoHearts(retry) {
+function renderNoHearts(retry, back = '#/') {
   setHtml(`
     <div class="screen no-hearts">
       ${topbar()}
@@ -316,14 +367,16 @@ function renderNoHearts(retry) {
   document.getElementById('inf-btn').addEventListener('click', () => {
     state.settings.infiniteHearts = true; persist(); commit(); toast('Corazones infinitos activados', '❤️'); retry();
   });
-  document.getElementById('back-btn').addEventListener('click', () => { clearInterval(iv); go('#/'); });
+  document.getElementById('back-btn').addEventListener('click', () => { clearInterval(iv); go(back); });
   updateChips();
 }
 
 let session = null;
 function startSession(cfg) {
+  const theoryStep = cfg.theory ? [{ type: 'theory', blocks: cfg.theory.blocks || [], title: cfg.title }] : [];
   session = {
     ...cfg,
+    steps: [...theoryStep, ...cfg.exercises],
     index: 0,
     correct: 0,
     xpStart: state.xp,
@@ -340,11 +393,11 @@ function startSession(cfg) {
 
 function renderExercise() {
   if (!session) return;
-  const ex = session.exercises[session.index];
+  const ex = session.steps[session.index];
   session.counted = false;
   session.usedSolution = false;
   session.attempts = 0;
-  const total = session.exercises.length;
+  const total = session.steps.length;
   const pct = Math.round((session.index / total) * 100);
   setHtml(`
     <div class="screen lesson-screen" style="--accent:${session.accent}">
@@ -365,10 +418,30 @@ function renderExercise() {
   });
   const body = document.getElementById('lesson-body');
   const foot = document.getElementById('lesson-foot');
-  if (ex.type === 'choice') renderChoice(ex, body, foot);
+  if (ex.type === 'theory') renderTheory(ex, body, foot);
+  else if (ex.type === 'choice') renderChoice(ex, body, foot);
   else if (ex.type === 'fill') renderFill(ex, body, foot);
   else if (ex.type === 'order') renderOrder(ex, body, foot);
   else if (ex.type === 'code') renderCode(ex, body, foot);
+}
+
+function renderTheory(ex, body, foot) {
+  const blocks = (ex.blocks || []).map((b) => {
+    if (typeof b === 'string') return `<p class="theory-p">${fmt(b)}</p>`;
+    if (b.code != null) return `<pre class="code-block"><code>${esc(b.code)}</code></pre>`;
+    if (Array.isArray(b.list)) return `<ul class="theory-list">${b.list.map((item) => `<li>${fmt(item)}</li>`).join('')}</ul>`;
+    if (b.tip) return `<div class="callout tip"><b>💡 Consejo</b> ${fmt(b.tip)}</div>`;
+    if (b.warn) return `<div class="callout warn"><b>⚠️ Importante</b> ${fmt(b.warn)}</div>`;
+    if (b.h) return `<h3 class="theory-h">${esc(b.h)}</h3>`;
+    return '';
+  }).join('');
+  body.innerHTML = `
+    <div class="ex-tag">Teoría · ${session.index + 1}/${session.steps.length}</div>
+    <h2 class="ex-prompt">${esc(ex.title || session.title || 'Concepto')}</h2>
+    <div class="theory-card">${blocks}</div>
+  `;
+  foot.innerHTML = `<button class="btn primary" id="theory-next">¡A practicar! →</button>`;
+  foot.querySelector('#theory-next').addEventListener('click', nextExercise);
 }
 
 function correctAnswerText(ex) {
@@ -386,7 +459,7 @@ function finishExercise(correct, extraHtml) {
   if (session.counted) return;
   session.counted = true;
   if (correct && !session.usedSolution) session.correct += 1;
-  const ex = session.exercises[session.index];
+  const ex = session.steps[session.index];
   const now = Date.now();
   if (!correct && ex.type !== 'code' && !state.settings.infiniteHearts) S.loseHeart(state, now);
   S.countExerciseAnswers(state, ex.id, correct, now);
@@ -411,7 +484,7 @@ function finishExercise(correct, extraHtml) {
 
 function nextExercise() {
   session.index += 1;
-  if (session.index >= session.exercises.length) showResults();
+  if (session.index >= session.steps.length) showResults();
   else renderExercise();
 }
 
@@ -430,9 +503,7 @@ function showResults() {
   const gained = state.xp - session.xpStart;
   const msg = pct === 100 ? '¡Perfecto! 🎉' : pct >= 80 ? '¡Muy bien! 💪' : pct >= 60 ? 'Buen trabajo 👏' : 'Sigue practicando 🌱';
   const medal = pct === 100 ? '🏆' : pct >= 80 ? '🌟' : pct >= 60 ? '👍' : '🌱';
-  const nextLesson = session.mode === 'lesson'
-    ? allLessons[allLessons.findIndex((l) => l.id === session.lesson.id) + 1]
-    : null;
+  const nextLesson = session.mode === 'lesson' ? nextLessonInTrack(session.lesson.id) : null;
   const unlockedHtml = unlocked.length
     ? `<div class="unlocked-list">${unlocked.map((id) => {
         const a = S.ACHIEVEMENTS.find((x) => x.id === id);
@@ -462,7 +533,7 @@ function showResults() {
   const nextBtn = document.getElementById('res-next');
   if (nextBtn) nextBtn.addEventListener('click', () => go('#/lesson/' + nextLesson.id));
   const homeBtn = document.getElementById('res-home');
-  if (homeBtn) homeBtn.addEventListener('click', () => go('#/'));
+  if (homeBtn) homeBtn.addEventListener('click', () => go(backHref));
   document.getElementById('res-repeat').addEventListener('click', () => {
     if (!state.settings.infiniteHearts && stats.hearts <= 0) { go('#/'); return; }
     startSession({ ...session, index: 0, correct: 0, xpStart: state.xp, counted: false, usedSolution: false, attempts: 0 });
@@ -580,7 +651,7 @@ function renderFill(ex, body, foot) {
 
 // ---------- order ----------
 function renderOrder(ex, body, foot) {
-  const distractors = ex.extra?.distractors || [];
+  const distractors = ex.distractors || ex.extra?.distractors || [];
   const lines = ex.lines.slice();
   const allLines = [...lines, ...distractors];
   session.orderAnswer = [];
@@ -746,7 +817,7 @@ function renderReview() {
       </div>
     `);
   }
-  const unitsHtml = course.map((u) => {
+  const unitsHtml = allUnits.map((u) => {
     const seen = u.lessons.flatMap((l) => l.exercises).filter((e) => state.exercises[e.id]);
     const wrongs = seen.reduce((n, e) => n + (state.exercises[e.id]?.wrongs || 0), 0);
     return `
@@ -809,6 +880,9 @@ function renderPlayground() {
           { n: 'Tabla del 7', c: 'for i in range(1, 11):\n    print(f"7 x {i} = {7 * i}")' },
           { n: 'Lista', c: 'compras = ["pan", "leche", "huevos"]\nfor i, cosa in enumerate(compras, 1):\n    print(f"{i}. {cosa}")' },
           { n: 'Función', c: 'def saludar(nombre):\n    return f"¡Hola, {nombre}!"\n\nprint(saludar("Ana"))\nprint(saludar("Luis"))' },
+          { n: 'Clase', c: 'class Perro:\n    def __init__(self, nombre):\n        self.nombre = nombre\n\n    def ladrar(self):\n        return f"{self.nombre}: guau"\n\nprint(Perro("Toby").ladrar())' },
+          { n: 'Hash SHA-256', c: 'import hashlib\nprint(hashlib.sha256(b"hola").hexdigest())' },
+          { n: 'Contar letras', c: 'from collections import Counter\nprint(Counter("banana").most_common())' },
         ].map((ex) => `<button class="example-chip" data-code="${esc(ex.c)}">${esc(ex.n)}</button>`).join('')}
       </div>
       <textarea class="editor" id="pg-code" spellcheck="false" autocapitalize="off" autocorrect="off" autocomplete="off" wrap="off">${esc(code)}</textarea>
@@ -886,6 +960,8 @@ function renderProfile() {
         <div class="stat"><span class="em">📝</span><div><b>${stats.exercisesDone}</b><span>Ejercicios</span></div></div>
         <div class="stat"><span class="em">💻</span><div><b>${stats.codeSolved}</b><span>Código</span></div></div>
         <div class="stat"><span class="em">🏅</span><div><b>${Object.keys(s.achievements).length}/${S.ACHIEVEMENTS.length}</b><span>Logros</span></div></div>
+        <div class="stat"><span class="em">🐍</span><div><b>${stats.pythonLessonsDone}/${stats.pythonLessonsTotal}</b><span>Lecciones de Python</span></div></div>
+        <div class="stat"><span class="em">🛡️</span><div><b>${stats.kaliLessonsDone}/${stats.kaliLessonsTotal}</b><span>Lecciones de Kali</span></div></div>
       </div>
       <div class="card" style="margin-top:14px">
         <h3 style="margin:0 0 10px">XP de la última semana</h3>
@@ -946,7 +1022,7 @@ function renderProfile() {
         </ol>
         <p class="muted small" style="margin:10px 0 0">Si borras los datos del sitio, tendrás que volver a descargarlo.</p>
       </div>
-      <p class="footer-note">Pitón v1.0.0 · Hecho por llnzfr</p>
+      <p class="footer-note">Pitón v2.0.0 · Hecho por llnzfr</p>
     </div>
     ${tabbar('profile')}
   `);

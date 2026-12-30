@@ -1,5 +1,5 @@
 // Pure progress logic for Pitón: state shape, XP, streak, hearts, SRS, achievements.
-import { course, allLessons } from './course/index.js';
+import { allUnits, tracks, allLessons } from './course/index.js';
 
 export const HEARTS_MAX = 5;
 export const HEART_REGEN_MS = 20 * 60 * 1000;
@@ -247,21 +247,28 @@ export function computeStats(state, now = Date.now()) {
   refreshHearts(state, now);
   const lessonsDone = allLessons.filter((l) => state.lessons[l.id]?.done).length;
   const lessonsTotal = allLessons.length;
-  const completedUnits = course.filter((u) => u.lessons.every((l) => state.lessons[l.id]?.done));
+  const completedUnits = allUnits.filter((u) => u.lessons.every((l) => state.lessons[l.id]?.done));
   const unitsDone = completedUnits.length;
-  const currentUnit = course.find((u) => !completedUnits.includes(u)) || null;
+  const currentUnit = allUnits.find((u) => !completedUnits.includes(u)) || null;
   const exercisesSeen = Object.keys(state.exercises).length;
   const exercisesDone = Object.values(state.exercises).filter((e) => (e.corrects || 0) > 0).length;
   const perfectLessons = allLessons.filter((l) => state.lessons[l.id]?.best === 1).length;
   const today = dayKey(now);
   const todayXp = state.history[today]?.xp || 0;
+  const byTrack = {};
+  for (const track of tracks) {
+    const lessons = track.units.flatMap((u) => u.lessons);
+    const doneLessons = lessons.filter((l) => state.lessons[l.id]?.done).length;
+    const doneUnits = track.units.filter((u) => u.lessons.every((l) => state.lessons[l.id]?.done)).length;
+    byTrack[track.id] = { lessonsDone: doneLessons, lessonsTotal: lessons.length, unitsDone: doneUnits, unitsTotal: track.units.length };
+  }
   return {
     xp: state.xp,
     level: levelInfo(state.xp),
     lessonsDone,
     lessonsTotal,
     unitsDone,
-    unitsTotal: course.length,
+    unitsTotal: allUnits.length,
     completedUnitIds: completedUnits.map((u) => u.id),
     currentUnitId: currentUnit ? currentUnit.id : null,
     exercisesSeen,
@@ -277,6 +284,12 @@ export function computeStats(state, now = Date.now()) {
     reviewDone: state.stats.reviewDone || 0,
     hearts: state.hearts.count,
     nextHeartMs: nextHeartMs(state, now),
+    pythonLessonsDone: byTrack.python?.lessonsDone || 0,
+    pythonLessonsTotal: byTrack.python?.lessonsTotal || 0,
+    pythonUnitsDone: byTrack.python?.unitsDone || 0,
+    kaliLessonsDone: byTrack.kali?.lessonsDone || 0,
+    kaliLessonsTotal: byTrack.kali?.lessonsTotal || 0,
+    kaliUnitsDone: byTrack.kali?.unitsDone || 0,
   };
 }
 
@@ -287,20 +300,31 @@ export const ACHIEVEMENTS = [
   { id: 'lessons-5', emoji: '📚', title: 'Constancia', desc: 'Completa 5 lecciones', test: (s) => s.lessonsDone >= 5 },
   { id: 'lessons-15', emoji: '🎓', title: 'Estudiante', desc: 'Completa 15 lecciones', test: (s) => s.lessonsDone >= 15 },
   { id: 'lessons-30', emoji: '🧠', title: 'Casi experto', desc: 'Completa 30 lecciones', test: (s) => s.lessonsDone >= 30 },
-  { id: 'all-lessons', emoji: '🏆', title: 'Curso completo', desc: 'Completa las 40 lecciones', test: (s) => s.lessonsTotal > 0 && s.lessonsDone >= s.lessonsTotal },
+  { id: 'lessons-60', emoji: '📖', title: 'Veterano', desc: 'Completa 60 lecciones', test: (s) => s.lessonsDone >= 60 },
+  { id: 'lessons-100', emoji: '🧙', title: 'Maratón', desc: 'Completa 100 lecciones', test: (s) => s.lessonsDone >= 100 },
+  { id: 'all-lessons', emoji: '🏆', title: 'Curso completo', desc: 'Completa todas las lecciones de Python y Kali', test: (s) => s.lessonsTotal > 0 && s.lessonsDone >= s.lessonsTotal },
   { id: 'first-unit', emoji: '🗺️', title: 'Primera unidad', desc: 'Completa todas las lecciones de una unidad', test: (s) => s.unitsDone >= 1 },
   { id: 'units-5', emoji: '🚀', title: 'Medio camino', desc: 'Completa 5 unidades', test: (s) => s.unitsDone >= 5 },
-  { id: 'units-10', emoji: '👑', title: 'Maestro de unidades', desc: 'Completa las 10 unidades', test: (s) => s.unitsDone >= 10 },
+  { id: 'units-10', emoji: '👑', title: 'Maestro de unidades', desc: 'Completa 10 unidades', test: (s) => s.unitsDone >= 10 },
+  { id: 'units-20', emoji: '🛡️', title: 'Imparable', desc: 'Completa 20 unidades', test: (s) => s.unitsDone >= 20 },
+  { id: 'all-units', emoji: '💎', title: 'Leyenda', desc: 'Completa todas las unidades', test: (s) => s.unitsTotal > 0 && s.unitsDone >= s.unitsTotal },
+  { id: 'kali-first', emoji: '🐧', title: 'Primer paso en Kali', desc: 'Completa una unidad de Ciberseguridad con Kali Linux', test: (s) => s.kaliUnitsDone >= 1 },
+  { id: 'kali-all', emoji: '🔐', title: 'Ciberseguridad completada', desc: 'Completa todas las lecciones de Kali Linux', test: (s) => s.kaliLessonsTotal > 0 && s.kaliLessonsDone >= s.kaliLessonsTotal },
   { id: 'streak-3', emoji: '🔥', title: 'Racha de 3', desc: 'Practica 3 días seguidos', test: (s) => s.streakBest >= 3 },
   { id: 'streak-7', emoji: '🗓️', title: 'Semana perfecta', desc: 'Practica 7 días seguidos', test: (s) => s.streakBest >= 7 },
-  { id: 'streak-30', emoji: '💎', title: 'Imparable', desc: 'Practica 30 días seguidos', test: (s) => s.streakBest >= 30 },
+  { id: 'streak-30', emoji: '💎', title: 'Constante', desc: 'Practica 30 días seguidos', test: (s) => s.streakBest >= 30 },
   { id: 'xp-100', emoji: '⭐', title: '100 XP', desc: 'Gana 100 XP', test: (s) => s.xp >= 100 },
   { id: 'xp-500', emoji: '🌟', title: '500 XP', desc: 'Gana 500 XP', test: (s) => s.xp >= 500 },
   { id: 'xp-1000', emoji: '💫', title: '1000 XP', desc: 'Gana 1000 XP', test: (s) => s.xp >= 1000 },
+  { id: 'xp-2500', emoji: '✨', title: '2500 XP', desc: 'Gana 2500 XP', test: (s) => s.xp >= 2500 },
+  { id: 'xp-5000', emoji: '🌠', title: '5000 XP', desc: 'Gana 5000 XP', test: (s) => s.xp >= 5000 },
   { id: 'perfect-1', emoji: '🎯', title: 'Sin fallos', desc: 'Completa una lección con todo correcto', test: (s) => s.perfectLessons >= 1 },
   { id: 'perfect-5', emoji: '🏅', title: 'Cinco perfectas', desc: 'Completa 5 lecciones sin fallos', test: (s) => s.perfectLessons >= 5 },
+  { id: 'perfect-25', emoji: '🎖️', title: 'Veinticinco perfectas', desc: 'Completa 25 lecciones sin fallos', test: (s) => s.perfectLessons >= 25 },
   { id: 'first-code', emoji: '💻', title: 'Programador', desc: 'Resuelve tu primer ejercicio de código', test: (s) => s.codeSolved >= 1 },
   { id: 'code-10', emoji: '⌨️', title: 'Diez programas', desc: 'Resuelve 10 ejercicios de código', test: (s) => s.codeSolved >= 10 },
+  { id: 'code-50', emoji: '🖥️', title: 'Cincuenta programas', desc: 'Resuelve 50 ejercicios de código', test: (s) => s.codeSolved >= 50 },
+  { id: 'code-100', emoji: '🤖', title: 'Cien programas', desc: 'Resuelve 100 ejercicios de código', test: (s) => s.codeSolved >= 100 },
   { id: 'goal-day', emoji: '✅', title: 'Meta diaria', desc: 'Alcanza tu meta de XP en un día', test: (s) => s.goalMet },
   { id: 'review-10', emoji: '♻️', title: 'Repaso saludable', desc: 'Acierta 10 ejercicios en Repasar', test: (s) => s.reviewDone >= 10 },
 ];

@@ -1,15 +1,53 @@
-// Course index: 10 units, 40 lessons, ~240 exercises.
+// Course index: a Python track (22 units) and a Kali Linux cybersecurity track (8 units).
 import { part1 } from './part1.js';
 import { part2 } from './part2.js';
 import { part3 } from './part3.js';
+import { part4 } from './part4.js';
+import { part5 } from './part5.js';
+import { part6 } from './part6.js';
+import { securityCourse } from './security.js';
+import { legacyTheory } from './theory.js';
 
-export const course = [...part1, ...part2, ...part3];
+export const pythonCourse = [...part1, ...part2, ...part3, ...part4, ...part5, ...part6];
+export const kaliCourse = securityCourse;
 
-export const allLessons = course.flatMap((u) => u.lessons.map((l) => ({ ...l, unitId: u.id })));
+export const tracks = [
+  {
+    id: 'python',
+    title: 'Python',
+    subtitle: 'De cero a proyectos reales',
+    description: '22 unidades con teoría clara, ejemplos y práctica real en tu navegador.',
+    emoji: '🐍',
+    color: '#57cc99',
+    route: '#/',
+    units: pythonCourse,
+  },
+  {
+    id: 'kali',
+    title: 'Ciberseguridad con Kali Linux',
+    subtitle: 'Aprende ética, redes y defensa',
+    description: '8 unidades para aprender seguridad informática en un laboratorio legal y propio.',
+    emoji: '🛡️',
+    color: '#22d3ee',
+    route: '#/kali',
+    units: kaliCourse,
+  },
+];
+
+/** Backwards-compatible alias: the Python track. */
+export const course = pythonCourse;
+export const allUnits = [...pythonCourse, ...kaliCourse];
+
+function withTheory(unit, l) {
+  const theory = l.theory || (legacyTheory[l.id] ? { blocks: legacyTheory[l.id] } : null);
+  return { ...l, unitId: unit.id, theory };
+}
+
+export const allLessons = allUnits.flatMap((u) => u.lessons.map((l) => withTheory(u, l)));
 export const allExercises = allLessons.flatMap((l) => l.exercises.map((e) => ({ ...e, lessonId: l.id })));
 
 export function findUnit(id) {
-  return course.find((u) => u.id === id) || null;
+  return allUnits.find((u) => u.id === id) || null;
 }
 
 export function findLesson(id) {
@@ -23,4 +61,22 @@ export function findExercise(id) {
 export function unitOfLesson(lessonId) {
   const l = findLesson(lessonId);
   return l ? findUnit(l.unitId) : null;
+}
+
+export function trackOfUnit(unitId) {
+  return tracks.find((t) => t.units.some((u) => u.id === unitId)) || null;
+}
+
+export function trackOfLesson(lessonId) {
+  const unit = unitOfLesson(lessonId);
+  return unit ? trackOfUnit(unit.id) : null;
+}
+
+/** Next lesson inside the same track (never jumps from Python to Kali or back). */
+export function nextLessonInTrack(lessonId) {
+  const track = trackOfLesson(lessonId);
+  if (!track) return null;
+  const list = track.units.flatMap((u) => u.lessons);
+  const index = list.findIndex((l) => l.id === lessonId);
+  return index >= 0 && index + 1 < list.length ? list[index + 1] : null;
 }

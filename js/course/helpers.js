@@ -50,13 +50,21 @@ export const code = (prompt, starter, tests, solution, hint, explain, extra = {}
   ...extra,
 });
 
-export const lesson = (id, title, exercisesOrDesc, maybeExercises) => {
-  const description = Array.isArray(exercisesOrDesc) ? '' : exercisesOrDesc || '';
-  const exercises = Array.isArray(exercisesOrDesc) ? exercisesOrDesc : maybeExercises || [];
+/**
+ * A lesson. Legacy form: lesson(id, title, exercises) or lesson(id, title, description, exercises).
+ * New form with theory: lesson(id, title, { blocks: [...] }, exercises).
+ * Theory blocks can be strings (paragraphs with `code`), { code }, { list }, { tip }, { warn } or { h }.
+ */
+export const lesson = (id, title, theoryOrDesc, maybeExercises) => {
+  const isTheory = theoryOrDesc && typeof theoryOrDesc === 'object' && !Array.isArray(theoryOrDesc);
+  const description = typeof theoryOrDesc === 'string' ? theoryOrDesc : '';
+  const theory = isTheory ? theoryOrDesc : null;
+  const exercises = Array.isArray(theoryOrDesc) ? theoryOrDesc : maybeExercises || [];
   return {
     id,
     title,
     description,
+    theory,
     exercises: exercises.map((ex, index) => ({ ...ex, id: `${id}-e${index + 1}` })),
   };
 };

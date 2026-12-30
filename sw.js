@@ -1,5 +1,5 @@
 /* Pitón service worker: precaches the whole app (including Python) for offline use. */
-const VERSION = 'v1.0.0';
+const VERSION = 'v2.0.0';
 const CACHE = `piton-${VERSION}`;
 
 const ASSETS = [
@@ -25,6 +25,11 @@ const ASSETS = [
   './js/course/part1.js',
   './js/course/part2.js',
   './js/course/part3.js',
+  './js/course/part4.js',
+  './js/course/part5.js',
+  './js/course/part6.js',
+  './js/course/security.js',
+  './js/course/theory.js',
   './vendor/pyodide/pyodide.mjs',
   './vendor/pyodide/pyodide.asm.mjs',
   './vendor/pyodide/pyodide.asm.wasm',
