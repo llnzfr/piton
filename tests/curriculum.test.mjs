@@ -16,14 +16,14 @@ import {
   nextLessonInTrack,
 } from '../js/course/index.js';
 
-test('two tracks: Python (32 units) and Kali Linux (12 units)', () => {
+test('two tracks: Python (38 units) and Kali Linux (16 units)', () => {
   assert.equal(tracks.length, 2);
   assert.equal(tracks[0].id, 'python');
   assert.equal(tracks[1].id, 'kali');
-  assert.equal(pythonCourse.length, 32);
-  assert.equal(kaliCourse.length, 12);
+  assert.equal(pythonCourse.length, 38);
+  assert.equal(kaliCourse.length, 16);
   assert.equal(course, pythonCourse);
-  assert.equal(allUnits.length, 44);
+  assert.equal(allUnits.length, 54);
   for (const t of tracks) {
     assert.ok(t.title && t.description && t.emoji && t.color && t.route, `track ${t.id} is complete`);
     assert.ok(t.units.length >= 8, `track ${t.id} has units`);
@@ -52,17 +52,17 @@ test('every unit and lesson is well formed and has 6 exercises', () => {
       }
     }
   }
-  assert.equal(allLessons.length, 176);
-  assert.equal(allExercises.length, 1056);
+  assert.equal(allLessons.length, 216);
+  assert.equal(allExercises.length, 1296);
 });
 
-test('Python track has 128 lessons and 768 exercises; Kali has 48 and 288', () => {
+test('Python track has 152 lessons and 912 exercises; Kali has 64 and 384', () => {
   const count = (units) => {
     const lessons = units.flatMap((u) => u.lessons);
     return { lessons: lessons.length, exercises: lessons.reduce((n, l) => n + l.exercises.length, 0) };
   };
-  assert.deepEqual(count(pythonCourse), { lessons: 128, exercises: 768 });
-  assert.deepEqual(count(kaliCourse), { lessons: 48, exercises: 288 });
+  assert.deepEqual(count(pythonCourse), { lessons: 152, exercises: 912 });
+  assert.deepEqual(count(kaliCourse), { lessons: 64, exercises: 384 });
 });
 
 test('every lesson has a theory card with valid blocks', () => {
@@ -110,7 +110,7 @@ test('every exercise is well formed', () => {
         for (const accepted of e.answers) {
           assert.ok(accepted.length >= 1, `${e.id}: accepted answers`);
           for (const token of accepted) {
-            assert.ok(e.tokens.includes(token), `${e.id}: token "${token}" is in the bank`);
+            assert.ok(e.tokens.includes(token), `${e.id}: token \"${token}\" is in the bank`);
           }
         }
         break;
@@ -118,7 +118,7 @@ test('every exercise is well formed', () => {
       case 'order': {
         orderCount += 1;
         assert.ok(Array.isArray(e.lines) && e.lines.length >= 2, `${e.id}: lines`);
-        assert.ok(e.lines.every((l) => typeof l === 'string' && l.length > 0), `${e.id}: non-empty lines`);
+        assert.ok(e.lines.every((l) => typeof l === 'string' && l.length > 0), `${e.id}: lines`);
         assert.equal(new Set(e.lines).size, e.lines.length, `${e.id}: lines are distinct`);
         break;
       }
@@ -175,13 +175,15 @@ test('lookup and track helpers work', () => {
   assert.equal(trackOfLesson('u1l1').id, 'python');
   assert.equal(trackOfLesson('k1l1').id, 'kali');
   assert.equal(trackOfLesson('nope'), null);
-  assert.equal(nextLessonInTrack('u32l4'), null, 'last Python lesson has no next in its track');
+  assert.equal(nextLessonInTrack('u38l4'), null, 'last Python lesson has no next in its track');
+  assert.equal(nextLessonInTrack('u32l4').id, 'u33l1');
   assert.equal(nextLessonInTrack('u10l4').id, 'u11l1');
   assert.equal(nextLessonInTrack('u22l4').id, 'u23l1');
   assert.equal(nextLessonInTrack('u1l1').id, 'u1l2');
+  assert.equal(nextLessonInTrack('k12l4').id, 'k13l1');
   assert.equal(nextLessonInTrack('k8l4').id, 'k9l1');
   assert.equal(nextLessonInTrack('k1l4').id, 'k2l1');
-  assert.equal(nextLessonInTrack('k12l4'), null, 'last Kali lesson has no next in its track');
+  assert.equal(nextLessonInTrack('k16l4'), null, 'last Kali lesson has no next in its track');
 });
 
 test('new advanced units exist with clear topics', () => {
@@ -192,11 +194,21 @@ test('new advanced units exist with clear topics', () => {
   assert.equal(titles.u30, 'Desarrollo web y APIs con Python');
   assert.equal(titles.u31, 'Git, testing y calidad');
   assert.equal(titles.u32, 'Proyecto final y entrevistas');
+  assert.equal(titles.u33, 'Python profesional: tipado y diseño');
+  assert.equal(titles.u34, 'Concurrencia, asyncio y rendimiento');
+  assert.equal(titles.u35, 'Ingeniería de datos y persistencia');
+  assert.equal(titles.u36, 'Python para producción');
+  assert.equal(titles.u37, 'Calidad, testing y seguridad de código');
+  assert.equal(titles.u38, 'Arquitectura y proyecto profesional');
   assert.equal(titles.k9, 'Redes avanzadas y Wi-Fi ético');
   assert.equal(titles.k10, 'Respuesta a incidentes y Blue Team');
   assert.equal(titles.k11, 'OSINT y reconocimiento pasivo');
   assert.equal(titles.k12, 'Carrera, CTFs y especializaciones');
-  for (const id of ['u23', 'u24', 'u25', 'u26', 'u27', 'u28', 'u29', 'u30', 'u31', 'u32', 'k9', 'k10', 'k11', 'k12']) {
+  assert.equal(titles.k13, 'OWASP Top 10 y seguridad web');
+  assert.equal(titles.k14, 'APIs, cloud y contenedores');
+  assert.equal(titles.k15, 'Análisis de malware y forense avanzada');
+  assert.equal(titles.k16, 'Pentesting ético, CTF y empleabilidad');
+  for (const id of ['u23', 'u24', 'u25', 'u26', 'u27', 'u28', 'u29', 'u30', 'u31', 'u32', 'u33', 'u34', 'u35', 'u36', 'u37', 'u38', 'k9', 'k10', 'k11', 'k12', 'k13', 'k14', 'k15', 'k16']) {
     const unit = findUnit(id);
     assert.ok(unit, `unit ${id} exists`);
     assert.equal(unit.lessons.length, 4, `unit ${id} has 4 lessons`);
