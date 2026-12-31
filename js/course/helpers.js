@@ -55,50 +55,25 @@ export const code = (prompt, starter, tests, solution, hint, explain, extra = {}
  * New form with theory: lesson(id, title, { blocks: [...] }, exercises).
  * Theory blocks can be strings (paragraphs with `code`), { code }, { list }, { tip }, { warn } or { h }.
  */
-export const lesson = (id, title, theoryOrDesc, maybeExercises) => {
-  const isTheory = theoryOrDesc && typeof theoryOrDesc === 'object' && !Array.isArray(theoryOrDesc);
-  const description = typeof theoryOrDesc === 'string' ? theoryOrDesc : '';
-  const theory = isTheory ? theoryOrDesc : null;
-  const exercises = Array.isArray(theoryOrDesc) ? theoryOrDesc : maybeExercises || [];
-  return {
-    id,
-    title,
-    description,
-    theory,
-    exercises: exercises.map((ex, index) => ({ ...ex, id: `${id}-e${index + 1}` })),
-  };
+export const lesson = (id, title, ...rest) => {
+  // normalize
+  let description = null;
+  let theory = null;
+  let exercises = [];
+  if (rest.length === 1) {
+    exercises = rest[0] || [];
+  } else if (rest.length >= 2) {
+    const second = rest[0];
+    if (second && typeof second === 'object' && !Array.isArray(second) && (second.blocks || second.description)) {
+      theory = second.blocks ? second : null;
+      description = second.description || null;
+      exercises = rest[1] || [];
+    } else {
+      description = second;
+      exercises = rest[1] || [];
+    }
+  }
+  return { id, title, description, theory, exercises };
 };
 
-export const unit = (id, title, description, color, emoji, lessons) => ({
-  id,
-  title,
-  description,
-  color,
-  emoji,
-  lessons,
-});
-
-/** Build the Python snippet that tests a code exercise (used by the worker and tests). */
-export function buildCheckScript(checks) {
-  const lines = ['import json as __json', '__fail = []'];
-  for (const [expr, msg] of checks) {
-    lines.push('try:');
-    lines.push(`    if not (${expr}):`);
-    lines.push(`        __fail.append(${JSON.stringify(msg || 'Aún no es correcto.')})`);
-    lines.push('except Exception as __err:');
-    lines.push('    __fail.append("Error al comprobar: " + str(__err))');
-  }
-  lines.push('print("__TEST__" + __json.dumps({"ok": len(__fail) == 0, "msg": " ".join(__fail)}))');
-  return lines.join('\n') + '\n';
-}
-
-/** Normalize captured stdout for comparisons. */
-export function normalizeOutput(text) {
-  return String(text ?? '')
-    .replace(/\r\n/g, '\n')
-    .split('\n')
-    .map((line) => line.replace(/[ \t]+$/g, ''))
-    .join('\n')
-    .replace(/\n+$/g, '')
-    .replace(/^\n+/g, '');
-}
+export const unit = (id, title, lessons, extra = {}) => ({ id, title, lessons, ...extra });
