@@ -1,3 +1,4 @@
+// Course index: a Python track (38 units) and a Kali Linux cybersecurity track (16 units).
 import { part1 } from './part1.js';
 import { part2 } from './part2.js';
 import { part3 } from './part3.js';
