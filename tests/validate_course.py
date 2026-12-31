@@ -28,10 +28,26 @@ def normalize(text: str) -> str:
 
 
 def build_checks(checks: list) -> str:
-    lines = ["import json as __json", "__fail = []"]
+    lines = [
+        "import json as __json",
+        "import ast as __ast",
+        "__fail = []",
+        "def __run_check(__src):",
+        "    __tree = __ast.parse(__src, mode='exec')",
+        "    if not __tree.body:",
+        "        return False",
+        "    __last = __tree.body[-1]",
+        "    if isinstance(__last, __ast.Expr):",
+        "        __tree.body[-1] = __ast.Assign(targets=[__ast.Name(id='__result', ctx=__ast.Store())], value=__last.value)",
+        "    __ast.fix_missing_locations(__tree)",
+        "    __ns = dict(globals())",
+        "    __ns['__result'] = False",
+        "    exec(compile(__tree, '<check>', 'exec'), __ns)",
+        "    return bool(__ns.get('__result', True))",
+    ]
     for expr, msg in checks:
         lines.append("try:")
-        lines.append(f"    if not ({expr}):")
+        lines.append(f"    if not __run_check({expr!r}):")
         lines.append(f"        __fail.append({json.dumps(msg or 'No es correcto.')})")
         lines.append("except Exception as __err:")
         lines.append('    __fail.append("Error al comprobar: " + str(__err))')
@@ -123,7 +139,7 @@ def evaluate(exercise: dict, code: str, tmpdir: Path) -> tuple[bool, str]:
     if checks:
         chk_lines = [ln for ln in out.splitlines() if ln.startswith("__CHK__")]
         if not chk_lines:
-            return False, "check script did not run"
+            return False, "no test marker"
         info = json.loads(chk_lines[-1][len("__CHK__"):])
         if info["err"]:
             return False, f"check error: {info['err']}"
